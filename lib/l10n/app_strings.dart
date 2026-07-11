@@ -52,6 +52,8 @@ class AppStrings {
   String get restartMsg      => isTr ? 'Mevcut oyunu kaybedeceksin.' : 'You will lose the current game.';
   String get cancel          => isTr ? 'İptal'                     : 'Cancel';
   String get startBtn        => isTr ? 'Başlat'                    : 'Start';
+  String get noHintsTitle    => isTr ? 'İpucu Kalmadı'             : 'Out of Hints';
+  String get noHintsMsg      => isTr ? 'Yeni bir ipucu kazanmak için 1 saat bekleyebilirsin. Yakında buraya ödüllü reklamlar eklenecektir!' : 'You can wait 1 hour to get a new hint. Rewarded ads will be added here soon!';
 
   // ── Ayarlar ───────────────────────────────────────────────────
   String get settings        => isTr ? 'Ayarlar'                   : 'Settings';

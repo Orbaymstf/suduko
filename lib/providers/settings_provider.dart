@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
@@ -10,18 +11,25 @@ class SettingsProvider extends ChangeNotifier {
   String _locale = 'tr';
   bool _sound   = true;
 
+  int _hintsCount = 3;
+  DateTime? _lastHintRegenTime;
+  Timer? _hintsTimer;
+
   final Map<String, int> _played = {'easy': 0, 'medium': 0, 'hard': 0, 'expert': 0};
   final Map<String, int> _completed = {'easy': 0, 'medium': 0, 'hard': 0, 'expert': 0};
 
   bool   get isDark   => _isDark;
   String get locale   => _locale;
   bool   get sound    => _sound;
+  int    get hintsCount => _hintsCount;
+  DateTime? get lastHintRegenTime => _lastHintRegenTime;
 
   AppColorScheme get colors  => AppColorScheme(isDark: _isDark);
   AppStrings     get strings => AppStrings(_locale);
 
   SettingsProvider() {
     _load();
+    _startHintsTimer();
   }
 
   String _key(Difficulty d) {
@@ -43,12 +51,80 @@ class SettingsProvider extends ChangeNotifier {
     _sound   = prefs.getBool('sound')    ?? true;
     SoundService.instance.setEnabled(_sound);
 
+    _hintsCount = prefs.getInt('hintsCount') ?? 3;
+    final lastRegenMillis = prefs.getInt('lastHintRegenTime');
+    _lastHintRegenTime = lastRegenMillis != null
+        ? DateTime.fromMillisecondsSinceEpoch(lastRegenMillis)
+        : null;
+
     for (final diff in ['easy', 'medium', 'hard', 'expert']) {
       _played[diff] = prefs.getInt('played_$diff') ?? 0;
       _completed[diff] = prefs.getInt('completed_$diff') ?? 0;
     }
 
+    _checkHintRegeneration();
     notifyListeners();
+  }
+
+  void _startHintsTimer() {
+    _hintsTimer?.cancel();
+    _hintsTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      _checkHintRegeneration();
+    });
+  }
+
+  void _checkHintRegeneration() {
+    if (_hintsCount >= 3) {
+      if (_lastHintRegenTime != null) {
+        _lastHintRegenTime = null;
+        _saveHintsState();
+      }
+      return;
+    }
+
+    if (_lastHintRegenTime == null) {
+      _lastHintRegenTime = DateTime.now();
+      _saveHintsState();
+      return;
+    }
+
+    final now = DateTime.now();
+    final difference = now.difference(_lastHintRegenTime!);
+    final hours = difference.inHours;
+
+    if (hours >= 1) {
+      _hintsCount = (_hintsCount + hours).clamp(0, 3);
+      if (_hintsCount >= 3) {
+        _lastHintRegenTime = null;
+      } else {
+        _lastHintRegenTime = _lastHintRegenTime!.add(Duration(hours: hours));
+      }
+      _saveHintsState();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _saveHintsState() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('hintsCount', _hintsCount);
+    if (_lastHintRegenTime != null) {
+      await prefs.setInt('lastHintRegenTime', _lastHintRegenTime!.millisecondsSinceEpoch);
+    } else {
+      await prefs.remove('lastHintRegenTime');
+    }
+  }
+
+  bool consumeHint() {
+    _checkHintRegeneration();
+    if (_hintsCount <= 0) return false;
+
+    _hintsCount--;
+    if (_lastHintRegenTime == null) {
+      _lastHintRegenTime = DateTime.now();
+    }
+    _saveHintsState();
+    notifyListeners();
+    return true;
   }
 
   Future<void> incrementPlayed(Difficulty d) async {
@@ -90,5 +166,11 @@ class SettingsProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('sound', _sound);
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _hintsTimer?.cancel();
+    super.dispose();
   }
 }

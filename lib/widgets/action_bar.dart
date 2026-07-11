@@ -12,6 +12,7 @@ class ActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final s = settings.strings;
+    final c = settings.colors;
     return Consumer<GameProvider>(
       builder: (context, provider, _) {
         final state = provider.gameState;
@@ -56,17 +57,111 @@ class ActionBar extends StatelessWidget {
               const SizedBox(width: 10),
               _ActionBtn(
                 icon: Icons.lightbulb_outline_rounded,
-                label: s.hint,
+                label: '${s.hint} (${settings.hintsCount})',
                 color: const Color(0xFF43E97B),
                 onTap: () {
                   HapticFeedback.lightImpact();
-                  provider.useHint();
+                  if (settings.hintsCount <= 0) {
+                    _showNoHintsDialog(context, s, c);
+                  } else {
+                    provider.useHint();
+                  }
                 },
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  void _showNoHintsDialog(BuildContext context, dynamic s, dynamic c) {
+    showDialog(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(26),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            gradient: LinearGradient(
+              colors: c.dialogGradient,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFF43E97B).withValues(alpha: 0.4), width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF43E97B).withValues(alpha: 0.2),
+                blurRadius: 36,
+                spreadRadius: 4,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(colors: [Color(0xFF43E97B), Color(0xFF38F9D7)]),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF43E97B).withValues(alpha: 0.5),
+                      blurRadius: 20,
+                      spreadRadius: 3,
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.lightbulb_outline_rounded, color: Colors.white, size: 40),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                s.noHintsTitle,
+                style: GoogleFonts.poppins(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: c.primaryText,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                s.noHintsMsg,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  color: c.secondaryText,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 24),
+              GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: Container(
+                  height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF6C63FF), Color(0xFF9B59B6)],
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    s.cancel,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

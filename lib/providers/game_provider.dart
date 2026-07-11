@@ -163,9 +163,14 @@ class GameProvider extends ChangeNotifier {
     final cell = _gameState!.board[row][col];
     if (cell.isGiven) return;
 
+    // Zaten doğru değer girilmişse ipucunu harcama
+    final correctValue = _gameState!.solution[row][col];
+    if (cell.value == correctValue) return;
+
+    if (settingsProvider == null || !settingsProvider!.consumeHint()) return;
+
     SoundService.instance.play(SoundType.hint);
     _saveHistory();
-    final correctValue = _gameState!.solution[row][col];
 
     _updateBoard((board) {
       board[row][col].value = correctValue;
