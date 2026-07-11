@@ -32,8 +32,6 @@ workflows:
     name: iOS App Store Release (App Store Connect)
     instance_type: mac_mini_m1
     max_build_duration: 60
-    # Note: Ensure you have added the Apple Developer Portal integration in Codemagic settings.
-    # Replace 'My Apple Integration' with the name of your integration in Codemagic.
     integrations:
       app_store_connect: My Apple Integration
     environment:
@@ -49,6 +47,12 @@ workflows:
         - pattern: 'main'
           include: true
     scripts:
+      - name: Set up keychain
+        script: |
+          keychain initialize
+      - name: Fetch signing files (Create if missing)
+        script: |
+          app-store-connect fetch-signing-files com.sudoku.sudokuGame --project-type=flutter --create
       - name: Set up code signing settings on Xcode project
         script: |
           xcode-project use-profiles
