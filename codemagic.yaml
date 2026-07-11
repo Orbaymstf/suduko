@@ -1,5 +1,5 @@
 workflows:
-  ios-workflow:
+  ios-sideloading-workflow:
     name: iOS Unsigned Build (for Sideloadly)
     instance_type: mac_mini_m1
     max_build_duration: 60
@@ -27,6 +27,43 @@ workflows:
           zip -r suduko.ipa Payload
     artifacts:
       - build/ios/iphoneos/*.ipa
+
+  ios-appstore-workflow:
+    name: iOS App Store Release (App Store Connect)
+    instance_type: mac_mini_m1
+    max_build_duration: 60
+    # Note: Ensure you have added the Apple Developer Portal integration in Codemagic settings.
+    # Replace 'My Apple Integration' with the name of your integration in Codemagic.
+    integrations:
+      app_store_connect: My Apple Integration
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.sudoku.sudoku_game
+      flutter: stable
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+    scripts:
+      - name: Set up code signing settings on Xcode project
+        script: |
+          xcode-project use-profiles
+      - name: Get Flutter packages
+        script: |
+          flutter packages pub get
+      - name: Build Flutter iOS IPA
+        script: |
+          flutter build ipa --release
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+    artifacts:
+      - build/ios/ipa/*.ipa
 
   android-workflow:
     name: Android Release Build
