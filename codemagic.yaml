@@ -49,4 +49,41 @@ workflows:
           keychain initialize
       - name: Fetch signing files (Create if missing)
         script: |
-          app-store-connect
+          app-store-connect fetch-signing-files "com.sudoku.sudokuGame.9LL4XB57N6" --type IOS_APP_STORE --create
+      - name: Set up code signing settings on Xcode project
+        script: |
+          xcode-project use-profiles
+      - name: Get Flutter packages
+        script: |
+          flutter packages pub get
+      - name: Build Flutter iOS IPA
+        script: |
+          flutter build ipa --release
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+    artifacts:
+      - build/ios/ipa/*.ipa
+
+  android-workflow:
+    name: Android Release Build
+    instance_type: mac_mini_m1
+    max_build_duration: 60
+    environment:
+      flutter: stable
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          flutter packages pub get
+      - name: Build APK Release
+        script: |
+          flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*-release.apk
