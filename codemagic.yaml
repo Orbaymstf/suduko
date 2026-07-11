@@ -39,7 +39,7 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.sudoku.sudoku_game
+        bundle_identifier: com.sudoku.sudokuGame
       flutter: stable
       xcode: latest
     triggering:
