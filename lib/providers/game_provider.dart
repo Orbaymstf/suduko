@@ -10,15 +10,22 @@ class GameProvider extends ChangeNotifier {
   Timer? _timer;
   List<GameState> _history = [];
   final int _maxMistakes = 3;
+  bool _hasShownEndDialog = false;
 
   GameState? get gameState => _gameState;
   bool get hasGame => _gameState != null;
   bool get isGameOver =>
       _gameState != null && _gameState!.mistakeCount >= _maxMistakes;
+  bool get hasShownEndDialog => _hasShownEndDialog;
+
+  void setHasShownEndDialog(bool v) {
+    _hasShownEndDialog = v;
+  }
 
   void startNewGame(Difficulty difficulty) {
     _timer?.cancel();
     _history = [];
+    _hasShownEndDialog = false;
 
     final puzzle = SudokuGenerator.generatePuzzle(difficulty);
     final solution = SudokuGenerator.getSolution(puzzle);

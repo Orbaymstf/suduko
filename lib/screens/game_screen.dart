@@ -33,12 +33,14 @@ class GameScreen extends StatelessWidget {
               if (state == null) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (state.isCompleted) {
+              if (state.isCompleted && !provider.hasShownEndDialog) {
+                provider.setHasShownEndDialog(true);
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   _showDialog(context, _CompletionDialog(provider: provider));
                 });
               }
-              if (provider.isGameOver) {
+              if (provider.isGameOver && !provider.hasShownEndDialog) {
+                provider.setHasShownEndDialog(true);
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   _showDialog(context, _GameOverDialog(provider: provider));
                 });
