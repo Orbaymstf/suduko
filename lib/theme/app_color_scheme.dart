@@ -42,7 +42,7 @@ class AppColorScheme {
   Color get cellHighlight   => isDark ? _w(0.045) : _p(0.05);
 
   Color get givenNumber => primaryText;
-  Color get userNumber  => const Color(0xFF6C63FF);
+  Color get userNumber  => isDark ? const Color(0xFF00E5FF) : const Color(0xFF0055FF);
   Color get noteNumber  => isDark ? const Color(0xFF6C63FF) : const Color(0xFF5048CC);
 
   // ── Aksiyon Butonları ─────────────────────────────────────────

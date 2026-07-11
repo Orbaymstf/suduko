@@ -131,8 +131,10 @@ class _SudokuCell extends StatelessWidget {
     final selValue = (selRow != null && selCol != null)
         ? state.board[selRow][selCol].value
         : 0;
-    final isSameNumber =
-        selValue != 0 && cell.value == selValue && !isSelected;
+    final isSameNumber = state.difficulty != Difficulty.expert &&
+        selValue != 0 &&
+        cell.value == selValue &&
+        !isSelected;
 
     // ── Arka plan rengi ──────────────────────────────────────────
     Color bg;
