@@ -1,4 +1,34 @@
-ios-appstore-workflow:
+workflows:
+  ios-sideloading-workflow:
+    name: iOS Unsigned Build (for Sideloadly)
+    instance_type: mac_mini_m1
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          flutter packages pub get
+      - name: Build Flutter iOS App (Unsigned)
+        script: |
+          flutter build ios --release --no-codesign
+      - name: Package App into IPA for Sideloading
+        script: |
+          cd build/ios/iphoneos
+          mkdir Payload
+          cp -r Runner.app Payload/
+          zip -r suduko.ipa Payload
+    artifacts:
+      - build/ios/iphoneos/*.ipa
+
+  ios-appstore-workflow:
     name: iOS App Store Release (App Store Connect)
     instance_type: mac_mini_m1
     max_build_duration: 60
@@ -19,19 +49,4 @@ ios-appstore-workflow:
           keychain initialize
       - name: Fetch signing files (Create if missing)
         script: |
-          app-store-connect fetch-signing-files com.sudoku.sudokuGame.9LL4XB57N6 --type IOS_APP_STORE --create
-      - name: Set up code signing settings on Xcode project
-        script: |
-          xcode-project use-profiles
-      - name: Get Flutter packages
-        script: |
-          flutter packages pub get
-      - name: Build Flutter iOS IPA
-        script: |
-          flutter build ipa --release
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-    artifacts:
-      - build/ios/ipa/*.ipa     
+          app-store-connect
