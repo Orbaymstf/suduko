@@ -1,0 +1,72 @@
+/// Uygulamadaki tüm metinler — Türkçe / İngilizce
+class AppStrings {
+  final String locale; // 'tr' | 'en'
+  const AppStrings(this.locale);
+
+  bool get isTr => locale == 'tr';
+
+  // ── Ana Menü ─────────────────────────────────────────────────
+  String get challengeMind   => isTr ? 'Zihnini Zorla'             : 'Challenge Your Mind';
+  String get selectDiff      => isTr ? 'Zorluk Seç'                : 'Select Difficulty';
+
+  // Zorluk etiketleri
+  String get easy            => isTr ? 'KOLAY'                     : 'EASY';
+  String get easySub         => isTr ? 'Başlangıç'                 : 'Beginner';
+  String get medium          => isTr ? 'ORTA'                      : 'MEDIUM';
+  String get mediumSub       => isTr ? 'Sıradan'                   : 'Regular';
+  String get hard            => isTr ? 'ZOR'                       : 'HARD';
+  String get hardSub         => isTr ? 'Zorlayıcı'                 : 'Challenging';
+  String get expert          => isTr ? 'UZMAN'                     : 'EXPERT';
+  String get expertSub       => isTr ? 'Sadece Profesyoneller'      : 'Pros Only';
+
+  // ── Oyun Ekranı ───────────────────────────────────────────────
+  String get undo            => isTr ? 'Geri Al'                   : 'Undo';
+  String get erase           => isTr ? 'Sil'                       : 'Erase';
+  String get note            => isTr ? 'Not'                       : 'Note';
+  String get hint            => isTr ? 'İpucu'                     : 'Hint';
+  String get normalMode      => isTr ? 'Normal'                    : 'Normal';
+  String get noteMode        => isTr ? 'Not'                       : 'Note';
+
+  // İstatistik şeridi
+  String diffLabel(String d) {
+    switch (d) {
+      case 'easy':   return easy;
+      case 'medium': return medium;
+      case 'hard':   return hard;
+      case 'expert': return expert;
+      default:       return d;
+    }
+  }
+
+  // ── Diyaloglar ────────────────────────────────────────────────
+  String get congrats        => isTr ? 'Tebrikler! 🎉'             : 'Congratulations! 🎉';
+  String get puzzleSolved    => isTr ? 'Bulmacayı çözdün!'         : 'Puzzle solved!';
+  String get gameOver        => isTr ? 'Oyun Bitti!'               : 'Game Over!';
+  String get threeMistakes   => isTr ? '3 hata yaptın.'            : 'You made 3 mistakes.';
+  String get timeLabel       => isTr ? 'Süre'                      : 'Time';
+  String get livesLabel      => isTr ? 'Kalan Can'                 : 'Lives Left';
+  String get mainMenu        => isTr ? 'Ana Menü'                  : 'Main Menu';
+  String get newGame         => isTr ? 'Yeni Oyun'                 : 'New Game';
+  String get retry           => isTr ? 'Tekrar'                    : 'Retry';
+  String get restartTitle    => isTr ? 'Yeniden Başla?'            : 'Restart?';
+  String get restartMsg      => isTr ? 'Mevcut oyunu kaybedeceksin.' : 'You will lose the current game.';
+  String get cancel          => isTr ? 'İptal'                     : 'Cancel';
+  String get startBtn        => isTr ? 'Başlat'                    : 'Start';
+
+  // ── Ayarlar ───────────────────────────────────────────────────
+  String get settings        => isTr ? 'Ayarlar'                   : 'Settings';
+  String get appearance      => isTr ? 'Görünüm'                   : 'Appearance';
+  String get darkMode        => isTr ? 'Karanlık Mod'              : 'Dark Mode';
+  String get lightMode       => isTr ? 'Aydınlık Mod'              : 'Light Mode';
+  String get language        => isTr ? 'Dil'                       : 'Language';
+  String get langTr          => 'Türkçe';
+  String get langEn          => 'English';
+  String get soundEffects    => isTr ? 'Ses Efektleri'             : 'Sound Effects';
+  String get soundOn         => isTr ? 'Açık'                      : 'On';
+  String get soundOff        => isTr ? 'Kapalı'                    : 'Off';
+  String get played          => isTr ? 'Oynandı'                   : 'Played';
+  String get completed       => isTr ? 'Tamamlandı'                : 'Completed';
+  String get about           => isTr ? 'Hakkında'                  : 'About';
+  String get version         => 'Sudoku v1.0';
+  String get madeWith        => isTr ? 'Orbay Studio tarafından Flutter ile yapıldı ❤️' : 'Made with Flutter by Orbay Studio ❤️';
+}
