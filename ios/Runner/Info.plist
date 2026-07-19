@@ -64,5 +64,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Sudoku bulmacalarını taramak için kameranıza ihtiyacımız var.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Kamera önizlemesi için mikrofon erişimi gerekebilir.</string>
 </dict>
 </plist>
