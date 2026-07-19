@@ -80,7 +80,7 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
       final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
 
       // Algılanan sayıları çıkarıyoruz
-      final List<List<int>> grid = _mapRecognizedTextToGrid(recognizedText);
+      final List<List<int>> grid = await _mapRecognizedTextToGrid(recognizedText, pictureFile.path);
 
       // Geçici resmi siliyoruz
       try {
@@ -104,52 +104,67 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
   }
 
   /// OCR metin koordinatlarını 9x9 Sudoku matrisine dönüştürür.
-  List<List<int>> _mapRecognizedTextToGrid(RecognizedText recognizedText) {
+  Future<List<List<int>>> _mapRecognizedTextToGrid(RecognizedText recognizedText, String imagePath) async {
     final List<List<int>> grid = List.generate(9, (_) => List.filled(9, 0));
 
-    // Yalnızca 1-9 arası tekli rakamları içeren blokları topluyoruz
-    final List<_DigitBlock> digitBlocks = [];
+    double imgW = 1080;
+    double imgH = 1920;
+    try {
+      final bytes = await File(imagePath).readAsBytes();
+      final decodedImage = await decodeImageFromList(bytes);
+      imgW = decodedImage.width.toDouble();
+      imgH = decodedImage.height.toDouble();
+    } catch (e) {
+      debugPrint('Error decoding image dimensions: $e');
+    }
+
+    // Arayüzdeki %85 genişlikte yeşil kılavuz çerçevenin resimdeki koordinatları
+    final double boardSize;
+    final double boardLeft;
+    final double boardTop;
+
+    if (imgH > imgW) {
+      // Dikey (Portrait)
+      boardSize = imgW * 0.85;
+      boardLeft = imgW * 0.075;
+      boardTop = (imgH - boardSize) / 2.0;
+    } else {
+      // Yatay (Landscape)
+      boardSize = imgH * 0.85;
+      boardLeft = (imgW - boardSize) / 2.0;
+      boardTop = imgH * 0.075;
+    }
+
+    final double cellW = boardSize / 9.0;
+    final double cellH = boardSize / 9.0;
 
     for (final textBlock in recognizedText.blocks) {
       for (final line in textBlock.lines) {
         for (final element in line.elements) {
           final cleanText = element.text.trim();
-          if (cleanText.length == 1) {
-            final val = int.tryParse(cleanText);
-            if (val != null && val >= 1 && val <= 9) {
-              final rect = element.boundingBox;
-              final centerX = rect.left + rect.width / 2;
-              final centerY = rect.top + rect.height / 2;
-              digitBlocks.add(_DigitBlock(val, centerX, centerY));
+          // Çizgi ve diğer karakter gürültülerini temizleyip sadece rakamı alıyoruz
+          final digitOnlyText = cleanText.replaceAll(RegExp(r'[^1-9]'), '');
+          
+          if (digitOnlyText.length == 1) {
+            final val = int.parse(digitOnlyText);
+            final rect = element.boundingBox;
+            final centerX = rect.left + rect.width / 2;
+            final centerY = rect.top + rect.height / 2;
+
+            // Hücrenin çerçeve içine düşüp düşmediğini kontrol ediyoruz (%5 tolerans payı ile)
+            final double tolerance = boardSize * 0.05;
+            if (centerX >= boardLeft - tolerance &&
+                centerX <= boardLeft + boardSize + tolerance &&
+                centerY >= boardTop - tolerance &&
+                centerY <= boardTop + boardSize + tolerance) {
+              
+              int col = ((centerX - boardLeft) / cellW).floor().clamp(0, 8);
+              int row = ((centerY - boardTop) / cellH).floor().clamp(0, 8);
+              grid[row][col] = val;
             }
           }
         }
       }
-    }
-
-    if (digitBlocks.isEmpty) return grid;
-
-    // Koordinat sınırlarını belirleyerek Sudoku kare alanını buluyoruz
-    double minX = digitBlocks.map((b) => b.x).reduce((a, b) => a < b ? a : b);
-    double maxX = digitBlocks.map((b) => b.x).reduce((a, b) => a > b ? a : b);
-    double minY = digitBlocks.map((b) => b.y).reduce((a, b) => a < b ? a : b);
-    double maxY = digitBlocks.map((b) => b.y).reduce((a, b) => a > b ? a : b);
-
-    double width = maxX - minX;
-    double height = maxY - minY;
-
-    if (width <= 0 || height <= 0) return grid;
-
-    // Her hücrenin genişlik ve yüksekliği
-    double cellW = width / 8.0; // 0'dan 8'e kadar 8 aralık
-    double cellH = height / 8.0;
-
-    for (final block in digitBlocks) {
-      // Koordinatın 0-8 aralığındaki indeksini buluyoruz
-      int col = ((block.x - minX) / cellW).round().clamp(0, 8);
-      int row = ((block.y - minY) / cellH).round().clamp(0, 8);
-
-      grid[row][col] = block.value;
     }
 
     return grid;
