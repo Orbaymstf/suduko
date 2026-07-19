@@ -136,10 +136,21 @@ class _SudokuCell extends StatelessWidget {
         cell.value == selValue &&
         !isSelected;
 
+    final provider = context.watch<GameProvider>();
+    final activeHint = provider.activeHint;
+    final isTargetHintCell = activeHint != null && activeHint.row == row && activeHint.col == col;
+    final isHintHighlight = activeHint != null &&
+        activeHint.highlightCells.contains(Offset(row.toDouble(), col.toDouble())) &&
+        !isTargetHintCell;
+
     // ── Arka plan rengi ──────────────────────────────────────────
     Color bg;
     if (isSelected) {
       bg = c.cellSelected;
+    } else if (isTargetHintCell) {
+      bg = c.primaryColor.withValues(alpha: 0.3);
+    } else if (isHintHighlight) {
+      bg = c.primaryColor.withValues(alpha: 0.15);
     } else if (isSameNumber) {
       bg = c.cellSameNumber;
     } else if (isSameRow || isSameCol || isSameBox) {
@@ -154,6 +165,13 @@ class _SudokuCell extends StatelessWidget {
       width: 0.5,
     );
 
+    final border = isTargetHintCell
+        ? Border.all(color: c.primaryColor, width: 2)
+        : Border(
+            right: thinLine,
+            bottom: thinLine,
+          );
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -161,10 +179,7 @@ class _SudokuCell extends StatelessWidget {
         curve: Curves.easeOut,
         decoration: BoxDecoration(
           color: bg,
-          border: Border(
-            right: thinLine,
-            bottom: thinLine,
-          ),
+          border: border,
         ),
         child: cell.value != 0
             ? _buildValue(c)

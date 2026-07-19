@@ -1,15 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/game_provider.dart';
 import '../providers/settings_provider.dart';
 import '../models/sudoku_model.dart';
 import '../widgets/sudoku_board.dart';
+import '../services/hint_analyzer.dart';
 import '../widgets/number_pad.dart';
 import '../widgets/action_bar.dart';
 
-class GameScreen extends StatelessWidget {
+class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  late GameProvider _gameProvider;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _gameProvider = Provider.of<GameProvider>(context, listen: false);
+  }
+
+  @override
+  void dispose() {
+    _gameProvider.pauseGame();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,13 +103,19 @@ class GameScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
 
-                      // ── Aksiyon ───────────────────────
-                      SizedBox(height: actionH, child: const ActionBar()),
-                      const SizedBox(height: 8),
-
-                      // ── Sayı Tuş Takımı ───────────────
-                      SizedBox(height: numberH, child: const NumberPad()),
-                      const SizedBox(height: 10),
+                      // ── Aksiyon / Akıllı İpucu ────────
+                      if (provider.activeHint == null) ...[
+                        SizedBox(height: actionH, child: const ActionBar()),
+                        const SizedBox(height: 8),
+                        SizedBox(height: numberH, child: const NumberPad()),
+                        const SizedBox(height: 10),
+                      ] else ...[
+                        SizedBox(
+                          height: actionH + 8 + numberH,
+                          child: _SmartHintPanel(provider: provider),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                     ],
                   );
                 },
@@ -171,6 +198,7 @@ class _TopBar extends StatelessWidget {
       case Difficulty.medium: return 'medium';
       case Difficulty.hard:   return 'hard';
       case Difficulty.expert: return 'expert';
+      case Difficulty.custom: return 'custom';
     }
   }
 
@@ -194,7 +222,15 @@ class _TopBar extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              provider.startNewGame(provider.gameState!.difficulty);
+              if (provider.gameState?.isDailyChallenge == true) {
+                if (provider.gameState!.dailyChallengeDateStr != null) {
+                  provider.startDailyGame(date: DateTime.parse(provider.gameState!.dailyChallengeDateStr!));
+                } else {
+                  provider.startDailyGame();
+                }
+              } else {
+                provider.startNewGame(provider.gameState!.difficulty, isZenMode: provider.gameState!.isZenMode);
+              }
             },
             child: Text(s.startBtn,
                 style: GoogleFonts.poppins(color: const Color(0xFF6C63FF))),
@@ -276,24 +312,41 @@ class _StatsStrip extends StatelessWidget {
                 Container(width: 1, height: 26, color: c.stripDivider),
                 // Kalpler
                 Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      3,
-                      (i) => Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Icon(
-                          i < state.mistakeCount
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: i < state.mistakeCount
-                              ? const Color(0xFFFF6584)
-                              : c.hintText,
-                          size: 18,
+                  child: state.isZenMode
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.all_inclusive_rounded,
+                                color: Color(0xFFFF6584), size: 18),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${s.isTr ? "Hata" : "Mistakes"}: ${state.mistakeCount}',
+                              style: GoogleFonts.poppins(
+                                color: c.stripText,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(
+                            3,
+                            (i) => Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 3),
+                              child: Icon(
+                                i < state.mistakeCount
+                                    ? Icons.favorite_border_rounded
+                                    : Icons.favorite_rounded,
+                                color: i < state.mistakeCount
+                                    ? c.stripText.withValues(alpha: 0.3)
+                                    : const Color(0xFFFF6584),
+                                size: 16,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
                 Container(width: 1, height: 26, color: c.stripDivider),
                 // Not modu
@@ -374,6 +427,56 @@ class _CompletionDialog extends StatelessWidget {
           _InfoRow(Icons.favorite_rounded,
               context.watch<SettingsProvider>().strings.livesLabel,
               '${3 - (provider.gameState?.mistakeCount ?? 0)} / 3'),
+          const SizedBox(height: 6),
+          _InfoRow(Icons.add_circle_outline_rounded,
+              context.watch<SettingsProvider>().strings.isTr ? 'Kazanılan XP' : 'XP Gained',
+              '+${provider.xpGainedThisGame} XP'),
+          if (provider.leveledUpThisGame) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFD700).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFFD700), width: 0.8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.upgrade_rounded, color: Color(0xFFFFD700), size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    context.watch<SettingsProvider>().strings.isTr ? 'SEVİYE ATLADINIZ! 🎉' : 'LEVEL UP! 🎉',
+                    style: GoogleFonts.poppins(
+                      color: const Color(0xFFFFD700),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (provider.newlyUnlockedAchievements.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              context.watch<SettingsProvider>().strings.isTr ? 'Yeni Başarımlar!' : 'New Achievements!',
+              style: GoogleFonts.poppins(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFFFFD700),
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...provider.newlyUnlockedAchievements.map((id) => _AchievementBadgeRow(
+                  id: id,
+                  colors: context.read<SettingsProvider>().colors,
+                  strings: context.read<SettingsProvider>().strings,
+                )),
+          ],
           const SizedBox(height: 22),
           Row(children: [
             Expanded(
@@ -447,7 +550,15 @@ class _GameOverDialog extends StatelessWidget {
                   label: s.retry,
                   onTap: () {
                     Navigator.of(context).pop();
-                    provider.startNewGame(provider.gameState!.difficulty);
+                    if (provider.gameState?.isDailyChallenge == true) {
+                      if (provider.gameState!.dailyChallengeDateStr != null) {
+                        provider.startDailyGame(date: DateTime.parse(provider.gameState!.dailyChallengeDateStr!));
+                      } else {
+                        provider.startDailyGame();
+                      }
+                    } else {
+                      provider.startNewGame(provider.gameState!.difficulty, isZenMode: provider.gameState!.isZenMode);
+                    }
                   }),
             ),
           ]),
@@ -577,6 +688,221 @@ class _DlgBtn extends StatelessWidget {
                 color: secondary ? c.primaryText : Colors.white,
                 fontWeight: FontWeight.w600,
                 fontSize: 14)),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+class _AchievementBadgeRow extends StatelessWidget {
+  final String id;
+  final dynamic colors;
+  final dynamic strings;
+  const _AchievementBadgeRow({required this.id, required this.colors, required this.strings});
+
+  @override
+  Widget build(BuildContext context) {
+    String name = '';
+    String desc = '';
+    IconData icon = Icons.star_rounded;
+    List<Color> gradColors = [const Color(0xFF6C63FF), const Color(0xFF9B59B6)];
+
+    if (id == 'time_bender') {
+      name = strings.isTr ? 'Zaman Bükücü' : 'Time Bender';
+      desc = strings.isTr ? '3 dk altında bitir' : 'Solve under 3 mins';
+      icon = Icons.timer_rounded;
+      gradColors = [const Color(0xFF43E97B), const Color(0xFF38F9D7)];
+    } else if (id == 'perfect_mind') {
+      name = strings.isTr ? 'Kusursuz Akıl' : 'Perfect Mind';
+      desc = strings.isTr ? '0 hata ile tamamla' : 'Solve with 0 mistakes';
+      icon = Icons.favorite_rounded;
+      gradColors = [const Color(0xFFFA709A), const Color(0xFFFEE140)];
+    } else if (id == 'sudoku_master') {
+      name = strings.isTr ? 'Sudoku Ustası' : 'Sudoku Master';
+      desc = strings.isTr ? 'Uzman seviye tamamla' : 'Solve expert difficulty';
+      icon = Icons.bolt_rounded;
+      gradColors = [const Color(0xFF9B59B6), const Color(0xFF2980B9)];
+    } else if (id == 'streak_champ') {
+      name = strings.isTr ? 'Seri Rekortmeni' : 'Streak Champion';
+      desc = strings.isTr ? '5 galibiyet serisi' : '5 win streak';
+      icon = Icons.local_fire_department_rounded;
+      gradColors = [const Color(0xFFFF9F43), const Color(0xFFFF5252)];
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.settingsTileBorder, width: 0.8),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: gradColors),
+            ),
+            child: Icon(icon, color: Colors.white, size: 16),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: colors.primaryText,
+                  ),
+                ),
+                Text(
+                  desc,
+                  style: GoogleFonts.poppins(
+                    fontSize: 9,
+                    color: colors.secondaryText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+class _SmartHintPanel extends StatelessWidget {
+  final GameProvider provider;
+  const _SmartHintPanel({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final c = settings.colors;
+    final hint = provider.activeHint;
+    if (hint == null) return const SizedBox.shrink();
+
+    final explanation = settings.locale == 'tr' ? hint.explanationTr : hint.explanationEn;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.surfaceBorder, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: c.primaryColor.withValues(alpha: 0.12),
+            blurRadius: 12,
+            spreadRadius: 1,
+          )
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.lightbulb_rounded, color: c.primaryColor, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                settings.locale == 'tr' ? 'Akıllı İpucu' : 'Smart Hint',
+                style: GoogleFonts.poppins(
+                  color: c.primaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Text(
+                explanation,
+                style: GoogleFonts.poppins(
+                  color: c.secondaryText,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    provider.clearActiveHint();
+                  },
+                  child: Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: c.surfaceBorder),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      settings.locale == 'tr' ? 'Vazgeç' : 'Cancel',
+                      style: GoogleFonts.poppins(
+                        color: c.secondaryText,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.mediumImpact();
+                    provider.applyActiveHint();
+                  },
+                  child: Container(
+                    height: 38,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [c.primaryColor, c.primaryColor.withValues(alpha: 0.75)],
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.primaryColor.withValues(alpha: 0.3),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        )
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      settings.locale == 'tr' ? 'Sayıyı Yaz' : 'Place Number',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

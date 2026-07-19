@@ -18,6 +18,8 @@ class AppStrings {
   String get hardSub         => isTr ? 'Zorlayıcı'                 : 'Challenging';
   String get expert          => isTr ? 'UZMAN'                     : 'EXPERT';
   String get expertSub       => isTr ? 'Sadece Profesyoneller'      : 'Pros Only';
+  String get custom          => isTr ? 'ÖZEL'                      : 'CUSTOM';
+  String get customSub       => isTr ? 'Kendi Bulmacan'             : 'Your Puzzle';
 
   // ── Oyun Ekranı ───────────────────────────────────────────────
   String get undo            => isTr ? 'Geri Al'                   : 'Undo';
@@ -34,6 +36,7 @@ class AppStrings {
       case 'medium': return medium;
       case 'hard':   return hard;
       case 'expert': return expert;
+      case 'custom': return custom;
       default:       return d;
     }
   }
@@ -71,4 +74,21 @@ class AppStrings {
   String get about           => isTr ? 'Hakkında'                  : 'About';
   String get version         => 'Sudoku v1.0';
   String get madeWith        => isTr ? 'Orbay Studio tarafından Flutter ile yapıldı ❤️' : 'Made with Flutter by Orbay Studio ❤️';
+
+  // ── İstatistikler ──────────────────────────────────────────────
+  String get statistics      => isTr ? 'İstatistikler'             : 'Statistics';
+  String get winRate         => isTr ? 'Kazanma Oranı'             : 'Win Rate';
+  String get bestTime        => isTr ? 'En İyi Süre'               : 'Best Time';
+  String get averageTime     => isTr ? 'Ortalama Süre'             : 'Avg Time';
+  String get perfectGames    => isTr ? 'Kusursuz Galibiyet'        : 'Perfect Games';
+  String get currentStreak   => isTr ? 'Güncel Seri'               : 'Current Streak';
+  String get bestStreak      => isTr ? 'En İyi Seri'               : 'Best Streak';
+  String get noData          => isTr ? 'Veri Yok'                  : 'No Data';
+  String get resetStats      => isTr ? 'İstatistikleri Sıfırla'     : 'Reset Stats';
+  String get resetConfirm    => isTr ? 'Tüm istatistikleri sıfırlamak istediğinize emin misiniz?' : 'Are you sure you want to reset all statistics?';
+  String get yes             => isTr ? 'Evet'                      : 'Yes';
+
+  // ── Devam Etme ────────────────────────────────────────────────
+  String get resume          => isTr ? 'Devam Et'                  : 'Resume';
+  String get resumeGame      => isTr ? 'Oyuna Devam Et'            : 'Resume Game';
 }

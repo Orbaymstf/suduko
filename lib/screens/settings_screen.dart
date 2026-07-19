@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/settings_provider.dart';
+import '../theme/app_color_scheme.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -60,6 +61,8 @@ class SettingsScreen extends StatelessWidget {
                           const SizedBox(height: 10),
                           _ThemeTile(settings: settings),
                           const SizedBox(height: 12),
+                          _ThemeSelector(settings: settings),
+                          const SizedBox(height: 16),
 
                           // ── Ses Bölümü ───────────────────────
                           _SoundTile(settings: settings),
@@ -531,5 +534,108 @@ class _SoundTile extends StatelessWidget {
       ),
     );
   }
+}
+
+// ─────────────────────────────────────────────────────────────────
+class _ThemeSelector extends StatelessWidget {
+  final SettingsProvider settings;
+  const _ThemeSelector({required this.settings});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = settings.colors;
+
+    final themes = [
+      _ThemeItem(ThemeType.defaultTheme, settings.locale == 'tr' ? 'Klasik' : 'Classic', const [Color(0xFF6C63FF), Color(0xFF9B59B6)]),
+      _ThemeItem(ThemeType.sunset, settings.locale == 'tr' ? 'Gün Batımı' : 'Sunset', const [Color(0xFFFA709A), Color(0xFFFEE140)]),
+      _ThemeItem(ThemeType.ocean, settings.locale == 'tr' ? 'Okyanus' : 'Ocean', const [Color(0xFF4E65FF), Color(0xFF92EFFD)]),
+      _ThemeItem(ThemeType.emerald, settings.locale == 'tr' ? 'Zümrüt' : 'Emerald', const [Color(0xFF10B981), Color(0xFF38F9D7)]),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        color: c.settingsTileBg,
+        border: Border.all(color: c.settingsTileBorder, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            settings.locale == 'tr' ? 'Tema Paketleri' : 'Theme Packs',
+            style: GoogleFonts.poppins(
+              color: c.primaryText,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: themes.map((t) {
+              final isSelected = settings.themeType == t.type;
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  settings.setThemeType(t.type);
+                },
+                child: Column(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: t.colors,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(
+                          color: isSelected ? c.primaryText : Colors.transparent,
+                          width: 2.5,
+                        ),
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: t.colors.first.withValues(alpha: 0.4),
+                                  blurRadius: 8,
+                                  spreadRadius: 1,
+                                )
+                              ]
+                            : null,
+                      ),
+                      child: isSelected
+                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+                          : null,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      t.name,
+                      style: GoogleFonts.poppins(
+                        color: isSelected ? c.primaryText : c.secondaryText,
+                        fontSize: 11,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeItem {
+  final ThemeType type;
+  final String name;
+  final List<Color> colors;
+  _ThemeItem(this.type, this.name, this.colors);
 }
 
