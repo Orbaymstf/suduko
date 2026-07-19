@@ -107,6 +107,29 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
   Future<List<List<int>>> _mapRecognizedTextToGrid(RecognizedText recognizedText, String imagePath) async {
     final List<List<int>> grid = List.generate(9, (_) => List.filled(9, 0));
 
+    // Yalnızca 1-9 arası tekli rakamları içeren blokları topluyoruz
+    final List<_DigitBlock> digitBlocks = [];
+
+    for (final textBlock in recognizedText.blocks) {
+      for (final line in textBlock.lines) {
+        for (final element in line.elements) {
+          final cleanText = element.text.trim();
+          final digitOnlyText = cleanText.replaceAll(RegExp(r'[^1-9]'), '');
+          
+          if (digitOnlyText.length == 1) {
+            final val = int.parse(digitOnlyText);
+            final rect = element.boundingBox;
+            final centerX = rect.left + rect.width / 2;
+            final centerY = rect.top + rect.height / 2;
+            digitBlocks.add(_DigitBlock(val, centerX, centerY));
+          }
+        }
+      }
+    }
+
+    if (digitBlocks.isEmpty) return grid;
+
+    // Resim boyutlarını öğreniyoruz
     double imgW = 1080;
     double imgH = 1920;
     try {
@@ -118,51 +141,123 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
       debugPrint('Error decoding image dimensions: $e');
     }
 
-    // Arayüzdeki %85 genişlikte yeşil kılavuz çerçevenin resimdeki koordinatları
-    final double boardSize;
-    final double boardLeft;
-    final double boardTop;
+    // ── Matematiksel Grid Fit Algoritması ─────────────────────────
+    // Eğer yeterli sayıda sayı tespit edildiyse, sayıların kendi koordinatlarından en uygun
+    // 9x9 kare ızgarayı (hücre boyutu ve sol/üst ofset) matematiksel olarak tahmin ediyoruz.
+    if (digitBlocks.length >= 5) {
+      final double expectedS = (imgW < imgH ? imgW : imgH) * 0.85 / 9.0;
+      final double minS = expectedS * 0.70;
+      final double maxS = expectedS * 1.30;
 
-    if (imgH > imgW) {
-      // Dikey (Portrait)
-      boardSize = imgW * 0.85;
-      boardLeft = imgW * 0.075;
-      boardTop = (imgH - boardSize) / 2.0;
-    } else {
-      // Yatay (Landscape)
-      boardSize = imgH * 0.85;
-      boardLeft = (imgW - boardSize) / 2.0;
-      boardTop = imgH * 0.075;
-    }
+      final List<double> xCoords = digitBlocks.map((b) => b.x).toList();
+      final List<double> yCoords = digitBlocks.map((b) => b.y).toList();
 
-    final double cellW = boardSize / 9.0;
-    final double cellH = boardSize / 9.0;
+      // Sütunlar için X ekseninde arama
+      double bestL = 0;
+      double bestSx = expectedS;
+      double minErrorX = double.infinity;
+      int maxInBoundsX = 0;
 
-    for (final textBlock in recognizedText.blocks) {
-      for (final line in textBlock.lines) {
-        for (final element in line.elements) {
-          final cleanText = element.text.trim();
-          // Çizgi ve diğer karakter gürültülerini temizleyip sadece rakamı alıyoruz
-          final digitOnlyText = cleanText.replaceAll(RegExp(r'[^1-9]'), '');
-          
-          if (digitOnlyText.length == 1) {
-            final val = int.parse(digitOnlyText);
-            final rect = element.boundingBox;
-            final centerX = rect.left + rect.width / 2;
-            final centerY = rect.top + rect.height / 2;
+      final double stepS = (maxS - minS) / 35.0;
 
-            // Hücrenin çerçeve içine düşüp düşmediğini kontrol ediyoruz (%5 tolerans payı ile)
-            final double tolerance = boardSize * 0.05;
-            if (centerX >= boardLeft - tolerance &&
-                centerX <= boardLeft + boardSize + tolerance &&
-                centerY >= boardTop - tolerance &&
-                centerY <= boardTop + boardSize + tolerance) {
-              
-              int col = ((centerX - boardLeft) / cellW).floor().clamp(0, 8);
-              int row = ((centerY - boardTop) / cellH).floor().clamp(0, 8);
-              grid[row][col] = val;
+      for (double S = minS; S <= maxS; S += stepS) {
+        final double stepL = S / 12.0;
+        final double maxL = imgW - 9 * S;
+
+        for (double L = 0; L <= maxL; L += stepL) {
+          double totalErr = 0;
+          int inBounds = 0;
+
+          for (final x in xCoords) {
+            final double p = (x - L) / S;
+            final int idx = p.round();
+            if (idx >= 0 && idx < 9) {
+              inBounds++;
+              final double diff = p - idx;
+              totalErr += diff * diff;
+            } else {
+              totalErr += 1.5;
             }
           }
+
+          if (inBounds > maxInBoundsX || (inBounds == maxInBoundsX && totalErr < minErrorX)) {
+            maxInBoundsX = inBounds;
+            minErrorX = totalErr;
+            bestL = L;
+            bestSx = S;
+          }
+        }
+      }
+
+      // Satırlar için Y ekseninde arama
+      double bestT = 0;
+      double bestSy = expectedS;
+      double minErrorY = double.infinity;
+      int maxInBoundsY = 0;
+
+      for (double Sy = minS; Sy <= maxS; Sy += stepS) {
+        final double stepT = Sy / 12.0;
+        final double maxT = imgH - 9 * Sy;
+
+        for (double T = 0; T <= maxT; T += stepT) {
+          double totalErr = 0;
+          int inBounds = 0;
+
+          for (final y in yCoords) {
+            final double p = (y - T) / Sy;
+            final int idx = p.round();
+            if (idx >= 0 && idx < 9) {
+              inBounds++;
+              final double diff = p - idx;
+              totalErr += diff * diff;
+            } else {
+              totalErr += 1.5;
+            }
+          }
+
+          if (inBounds > maxInBoundsY || (inBounds == maxInBoundsY && totalErr < minErrorY)) {
+            maxInBoundsY = inBounds;
+            minErrorY = totalErr;
+            bestT = T;
+            bestSy = Sy;
+          }
+        }
+      }
+
+      // Bulunan en iyi matris sınırlarını kullanarak sayıları yerleştiriyoruz
+      for (final block in digitBlocks) {
+        int col = ((block.x - bestL) / bestSx).round().clamp(0, 8);
+        int row = ((block.y - bestT) / bestSy).round().clamp(0, 8);
+        grid[row][col] = block.value;
+      }
+    } else {
+      // ── Fallback: Çerçeve İzdüşümü (Az sayıda sayı varsa) ─────────
+      final double boardSize;
+      final double boardLeft;
+      final double boardTop;
+
+      if (imgH > imgW) {
+        boardSize = imgW * 0.85;
+        boardLeft = imgW * 0.075;
+        boardTop = (imgH - boardSize) / 2.0;
+      } else {
+        boardSize = imgH * 0.85;
+        boardLeft = (imgW - boardSize) / 2.0;
+        boardTop = imgH * 0.075;
+      }
+
+      final double cellW = boardSize / 9.0;
+      final double cellH = boardSize / 9.0;
+
+      for (final block in digitBlocks) {
+        final double tolerance = boardSize * 0.05;
+        if (block.x >= boardLeft - tolerance &&
+            block.x <= boardLeft + boardSize + tolerance &&
+            block.y >= boardTop - tolerance &&
+            block.y <= boardTop + boardSize + tolerance) {
+          int col = ((block.x - boardLeft) / cellW).floor().clamp(0, 8);
+          int row = ((block.y - boardTop) / cellH).floor().clamp(0, 8);
+          grid[row][col] = block.value;
         }
       }
     }
