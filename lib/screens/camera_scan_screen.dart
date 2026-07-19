@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
@@ -76,17 +77,24 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
 
     try {
       final XFile pictureFile = await _cameraController!.takePicture();
-      final inputImage = InputImage.fromFilePath(pictureFile.path);
+      final String processedPath = await _rotateImage(pictureFile.path);
+      final inputImage = InputImage.fromFilePath(processedPath);
       final RecognizedText recognizedText = await _textRecognizer.processImage(inputImage);
 
       // Algılanan sayıları çıkarıyoruz
-      final List<List<int>> grid = await _mapRecognizedTextToGrid(recognizedText, pictureFile.path);
+      final List<List<int>> grid = await _mapRecognizedTextToGrid(recognizedText, processedPath);
 
-      // Geçici resmi siliyoruz
+      // Geçici resimleri siliyoruz
       try {
-        final file = File(pictureFile.path);
-        if (await file.exists()) {
-          await file.delete();
+        final rawFile = File(pictureFile.path);
+        if (await rawFile.exists()) {
+          await rawFile.delete();
+        }
+        if (processedPath != pictureFile.path) {
+          final procFile = File(processedPath);
+          if (await procFile.exists()) {
+            await procFile.delete();
+          }
         }
       } catch (_) {}
 
@@ -101,6 +109,50 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
         });
       }
     }
+  }
+
+  Future<String> _rotateImage(String path) async {
+    try {
+      final File file = File(path);
+      final bytes = await file.readAsBytes();
+      final ui.Codec codec = await ui.instantiateImageCodec(bytes);
+      final ui.FrameInfo frameInfo = await codec.getNextFrame();
+      final ui.Image image = frameInfo.image;
+
+      final int w = image.width;
+      final int h = image.height;
+
+      // Zaten dikey veya kare ise döndürme yapmıyoruz
+      if (w <= h) {
+        return path;
+      }
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+
+      // Ham yatay resmi dikeye çeviriyoruz: genişlik h, yükseklik w
+      final int newW = h;
+      final int newH = w;
+
+      canvas.translate(newW / 2.0, newH / 2.0);
+      canvas.rotate(90 * 3.141592653589793 / 180.0);
+      canvas.drawImage(image, Offset(-w / 2.0, -h / 2.0), Paint());
+
+      final picture = recorder.endRecording();
+      final rotatedUiImage = await picture.toImage(newW, newH);
+      final byteData = await rotatedUiImage.toByteData(format: ui.ImageByteFormat.png);
+      
+      if (byteData != null) {
+        final rotatedBytes = byteData.buffer.asUint8List();
+        final tempDir = Directory.systemTemp;
+        final tempFile = File('${tempDir.path}/rotated_sudoku.png');
+        await tempFile.writeAsBytes(rotatedBytes);
+        return tempFile.path;
+      }
+    } catch (e) {
+      debugPrint('Fotoğraf döndürme hatası: $e');
+    }
+    return path;
   }
 
   /// OCR metin koordinatlarını 9x9 Sudoku matrisine dönüştürür.
@@ -141,125 +193,23 @@ class _CameraScanScreenState extends State<CameraScanScreen> {
       debugPrint('Error decoding image dimensions: $e');
     }
 
-    // ── Matematiksel Grid Fit Algoritması ─────────────────────────
-    // Eğer yeterli sayıda sayı tespit edildiyse, sayıların kendi koordinatlarından en uygun
-    // 9x9 kare ızgarayı (hücre boyutu ve sol/üst ofset) matematiksel olarak tahmin ediyoruz.
-    if (digitBlocks.length >= 5) {
-      final double expectedS = (imgW < imgH ? imgW : imgH) * 0.85 / 9.0;
-      final double minS = expectedS * 0.70;
-      final double maxS = expectedS * 1.30;
+    // ── Merkez Tabanlı İzdüşüm Algoritması ─────────────────────────
+    // Sudoku çerçevesi görsel olarak ekranın tam ortasındadır.
+    // Dolayısıyla resmin orta noktasını referans alarak 9x9 kare sınırlarını çıkarıyoruz.
+    final double boardSize = imgW * 0.85;
+    final double cellS = boardSize / 9.0;
 
-      final List<double> xCoords = digitBlocks.map((b) => b.x).toList();
-      final List<double> yCoords = digitBlocks.map((b) => b.y).toList();
+    final double boardCenterX = imgW / 2.0;
+    final double boardCenterY = imgH / 2.0;
 
-      // Sütunlar için X ekseninde arama
-      double bestL = 0;
-      double bestSx = expectedS;
-      double minErrorX = double.infinity;
-      int maxInBoundsX = 0;
+    final double boardLeft = boardCenterX - boardSize / 2.0;
+    final double boardTop = boardCenterY - boardSize / 2.0;
 
-      final double stepS = (maxS - minS) / 35.0;
-
-      for (double S = minS; S <= maxS; S += stepS) {
-        final double stepL = S / 12.0;
-        final double maxL = imgW - 9 * S;
-
-        for (double L = 0; L <= maxL; L += stepL) {
-          double totalErr = 0;
-          int inBounds = 0;
-
-          for (final x in xCoords) {
-            final double p = (x - L) / S;
-            final int idx = p.round();
-            if (idx >= 0 && idx < 9) {
-              inBounds++;
-              final double diff = p - idx;
-              totalErr += diff * diff;
-            } else {
-              totalErr += 1.5;
-            }
-          }
-
-          if (inBounds > maxInBoundsX || (inBounds == maxInBoundsX && totalErr < minErrorX)) {
-            maxInBoundsX = inBounds;
-            minErrorX = totalErr;
-            bestL = L;
-            bestSx = S;
-          }
-        }
-      }
-
-      // Satırlar için Y ekseninde arama
-      double bestT = 0;
-      double bestSy = expectedS;
-      double minErrorY = double.infinity;
-      int maxInBoundsY = 0;
-
-      for (double Sy = minS; Sy <= maxS; Sy += stepS) {
-        final double stepT = Sy / 12.0;
-        final double maxT = imgH - 9 * Sy;
-
-        for (double T = 0; T <= maxT; T += stepT) {
-          double totalErr = 0;
-          int inBounds = 0;
-
-          for (final y in yCoords) {
-            final double p = (y - T) / Sy;
-            final int idx = p.round();
-            if (idx >= 0 && idx < 9) {
-              inBounds++;
-              final double diff = p - idx;
-              totalErr += diff * diff;
-            } else {
-              totalErr += 1.5;
-            }
-          }
-
-          if (inBounds > maxInBoundsY || (inBounds == maxInBoundsY && totalErr < minErrorY)) {
-            maxInBoundsY = inBounds;
-            minErrorY = totalErr;
-            bestT = T;
-            bestSy = Sy;
-          }
-        }
-      }
-
-      // Bulunan en iyi matris sınırlarını kullanarak sayıları yerleştiriyoruz
-      for (final block in digitBlocks) {
-        int col = ((block.x - bestL) / bestSx).round().clamp(0, 8);
-        int row = ((block.y - bestT) / bestSy).round().clamp(0, 8);
-        grid[row][col] = block.value;
-      }
-    } else {
-      // ── Fallback: Çerçeve İzdüşümü (Az sayıda sayı varsa) ─────────
-      final double boardSize;
-      final double boardLeft;
-      final double boardTop;
-
-      if (imgH > imgW) {
-        boardSize = imgW * 0.85;
-        boardLeft = imgW * 0.075;
-        boardTop = (imgH - boardSize) / 2.0;
-      } else {
-        boardSize = imgH * 0.85;
-        boardLeft = (imgW - boardSize) / 2.0;
-        boardTop = imgH * 0.075;
-      }
-
-      final double cellW = boardSize / 9.0;
-      final double cellH = boardSize / 9.0;
-
-      for (final block in digitBlocks) {
-        final double tolerance = boardSize * 0.05;
-        if (block.x >= boardLeft - tolerance &&
-            block.x <= boardLeft + boardSize + tolerance &&
-            block.y >= boardTop - tolerance &&
-            block.y <= boardTop + boardSize + tolerance) {
-          int col = ((block.x - boardLeft) / cellW).floor().clamp(0, 8);
-          int row = ((block.y - boardTop) / cellH).floor().clamp(0, 8);
-          grid[row][col] = block.value;
-        }
-      }
+    for (final block in digitBlocks) {
+      // Hücre sütun ve satır indekslerini belirliyoruz
+      int col = ((block.x - boardLeft) / cellS).floor().clamp(0, 8);
+      int row = ((block.y - boardTop) / cellS).floor().clamp(0, 8);
+      grid[row][col] = block.value;
     }
 
     return grid;
