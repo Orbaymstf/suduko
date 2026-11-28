@@ -102,6 +102,18 @@ class GameProvider extends ChangeNotifier {
     _hasShownEndDialog = v;
   }
 
+  /// Ödüllü reklam izlendikten sonra +1 can vererek oyuna devam ettirir.
+  void reviveGame() {
+    if (_gameState == null || _gameState!.isCompleted) return;
+    final currentMistakes = _gameState!.mistakeCount;
+    if (currentMistakes <= 0) return;
+    _gameState = _gameState!.copyWith(mistakeCount: currentMistakes - 1);
+    _hasShownEndDialog = false;
+    _startTimer();
+    _saveGameToPrefs();
+    notifyListeners();
+  }
+
   void startNewGame(Difficulty difficulty, {bool isZenMode = false}) {
     _timer?.cancel();
     _history = [];

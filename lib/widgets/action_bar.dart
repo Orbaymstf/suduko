@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/game_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/ad_service.dart';
 
 class ActionBar extends StatelessWidget {
   const ActionBar({super.key});
@@ -62,7 +63,7 @@ class ActionBar extends StatelessWidget {
                 onTap: () {
                   HapticFeedback.lightImpact();
                   if (settings.hintsCount <= 0) {
-                    _showNoHintsDialog(context, s, c);
+                    _showNoHintsDialog(context, settings, s, c);
                   } else {
                     provider.useHint();
                   }
@@ -75,10 +76,11 @@ class ActionBar extends StatelessWidget {
     );
   }
 
-  void _showNoHintsDialog(BuildContext context, dynamic s, dynamic c) {
+  void _showNoHintsDialog(
+      BuildContext context, SettingsProvider settings, dynamic s, dynamic c) {
     showDialog(
       context: context,
-      builder: (_) => Dialog(
+      builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
         child: Container(
           padding: const EdgeInsets.all(26),
@@ -138,20 +140,65 @@ class ActionBar extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               GestureDetector(
-                onTap: () => Navigator.pop(context),
+                onTap: () {
+                  AdService.instance.showRewardedAd(
+                    onRewarded: () {
+                      settings.addHint(1);
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
+                    },
+                    onFailedOrSkipped: () {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(s.adNotReady)),
+                        );
+                      }
+                    },
+                  );
+                },
                 child: Container(
                   height: 46,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(13),
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF6C63FF), Color(0xFF9B59B6)],
+                      colors: [Color(0xFF43E97B), Color(0xFF38F9D7)],
                     ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.play_circle_fill_rounded,
+                          color: Colors.white, size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        s.watchAdForHint,
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              GestureDetector(
+                onTap: () => Navigator.pop(dialogContext),
+                child: Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    color: c.glassBg,
+                    border: Border.all(color: c.glassBorder),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     s.cancel,
                     style: GoogleFonts.poppins(
-                      color: Colors.white,
+                      color: c.primaryText,
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),

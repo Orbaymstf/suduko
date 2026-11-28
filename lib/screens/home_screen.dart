@@ -10,6 +10,7 @@ import 'settings_screen.dart';
 import 'statistics_screen.dart';
 import 'solver_screen.dart';
 import 'daily_challenge_screen.dart';
+import '../widgets/unity_banner_widget.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -71,7 +72,9 @@ class HomeScreen extends StatelessWidget {
                                 fontSize: 11,
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 8),
+                            const UnityBannerWidget(),
+                            const SizedBox(height: 8),
                           ],
                         ),
                       ),

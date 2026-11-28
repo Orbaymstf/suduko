@@ -7,8 +7,10 @@ import '../providers/settings_provider.dart';
 import '../models/sudoku_model.dart';
 import '../widgets/sudoku_board.dart';
 import '../services/hint_analyzer.dart';
+import '../services/ad_service.dart';
 import '../widgets/number_pad.dart';
 import '../widgets/action_bar.dart';
+import '../widgets/unity_banner_widget.dart';
 
 class GameScreen extends StatefulWidget {
   const GameScreen({super.key});
@@ -75,7 +77,8 @@ class _GameScreenState extends State<GameScreen> {
                   const actionH   = 62.0;
                   const numberH   = 64.0;
                   const gaps      = 8.0 + 10.0 + 10.0 + 8.0 + 10.0; // aralar
-                  const fixedH    = topBarH + statsH + actionH + numberH + gaps;
+                  final bannerH   = AdService.instance.isSupportedPlatform ? 54.0 : 0.0;
+                  final fixedH    = topBarH + statsH + actionH + numberH + gaps + bannerH;
 
                   final available = constraints.maxHeight - fixedH;
                   // Tahtayı kare tut, ekran genişliğini de geçmesin
@@ -116,6 +119,13 @@ class _GameScreenState extends State<GameScreen> {
                         ),
                         const SizedBox(height: 10),
                       ],
+
+                      // ── Banner Reklam ─────────────────
+                      if (AdService.instance.isSupportedPlatform)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 4),
+                          child: UnityBannerWidget(),
+                        ),
                     ],
                   );
                 },
@@ -484,8 +494,13 @@ class _CompletionDialog extends StatelessWidget {
                   label: context.watch<SettingsProvider>().strings.mainMenu,
                   secondary: true,
                   onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).pop();
+                    AdService.instance.recordGameFinishedAndShowInterstitialIfReady(
+                      onDone: () {
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pop();
+                      },
+                    );
                   }),
             ),
             const SizedBox(width: 10),
@@ -493,8 +508,14 @@ class _CompletionDialog extends StatelessWidget {
               child: _DlgBtn(
                   label: context.watch<SettingsProvider>().strings.newGame,
                   onTap: () {
-                    Navigator.of(context).pop();
-                    provider.startNewGame(provider.gameState!.difficulty);
+                    final diff = provider.gameState!.difficulty;
+                    AdService.instance.recordGameFinishedAndShowInterstitialIfReady(
+                      onDone: () {
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        provider.startNewGame(diff);
+                      },
+                    );
                   }),
             ),
           ]),
@@ -534,14 +555,63 @@ class _GameOverDialog extends StatelessWidget {
               style: GoogleFonts.poppins(
                   fontSize: 13, color: c.secondaryText)),
           const SizedBox(height: 22),
+          GestureDetector(
+            onTap: () {
+              AdService.instance.showRewardedAd(
+                onRewarded: () {
+                  if (!context.mounted) return;
+                  Navigator.of(context).pop();
+                  provider.reviveGame();
+                },
+                onFailedOrSkipped: () {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(s.adNotReady)),
+                  );
+                },
+              );
+            },
+            child: Container(
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(13),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF43E97B), Color(0xFF38F9D7)],
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.play_circle_fill_rounded,
+                      color: Colors.white, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    s.watchAdForLife,
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(children: [
             Expanded(
               child: _DlgBtn(
                   label: s.mainMenu,
                   secondary: true,
                   onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).pop();
+                    AdService.instance.recordGameFinishedAndShowInterstitialIfReady(
+                      onDone: () {
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        Navigator.of(context).pop();
+                      },
+                    );
                   }),
             ),
             const SizedBox(width: 10),
@@ -549,16 +619,21 @@ class _GameOverDialog extends StatelessWidget {
               child: _DlgBtn(
                   label: s.retry,
                   onTap: () {
-                    Navigator.of(context).pop();
-                    if (provider.gameState?.isDailyChallenge == true) {
-                      if (provider.gameState!.dailyChallengeDateStr != null) {
-                        provider.startDailyGame(date: DateTime.parse(provider.gameState!.dailyChallengeDateStr!));
-                      } else {
-                        provider.startDailyGame();
-                      }
-                    } else {
-                      provider.startNewGame(provider.gameState!.difficulty, isZenMode: provider.gameState!.isZenMode);
-                    }
+                    AdService.instance.recordGameFinishedAndShowInterstitialIfReady(
+                      onDone: () {
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        if (provider.gameState?.isDailyChallenge == true) {
+                          if (provider.gameState!.dailyChallengeDateStr != null) {
+                            provider.startDailyGame(date: DateTime.parse(provider.gameState!.dailyChallengeDateStr!));
+                          } else {
+                            provider.startDailyGame();
+                          }
+                        } else {
+                          provider.startNewGame(provider.gameState!.difficulty, isZenMode: provider.gameState!.isZenMode);
+                        }
+                      },
+                    );
                   }),
             ),
           ]),

@@ -176,6 +176,16 @@ class SettingsProvider extends ChangeNotifier {
     return true;
   }
 
+  void addHint([int count = 1]) {
+    if (count <= 0) return;
+    _hintsCount += count;
+    if (_hintsCount >= 3) {
+      _lastHintRegenTime = null;
+    }
+    _saveHintsState();
+    notifyListeners();
+  }
+
   Future<void> incrementPlayed(Difficulty d) async {
     final diffKey = _key(d);
     _played[diffKey] = (_played[diffKey] ?? 0) + 1;

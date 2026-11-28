@@ -56,7 +56,10 @@ class AppStrings {
   String get cancel          => isTr ? 'İptal'                     : 'Cancel';
   String get startBtn        => isTr ? 'Başlat'                    : 'Start';
   String get noHintsTitle    => isTr ? 'İpucu Kalmadı'             : 'Out of Hints';
-  String get noHintsMsg      => isTr ? 'Yeni bir ipucu kazanmak için 1 saat bekleyebilirsin. Yakında buraya ödüllü reklamlar eklenecektir!' : 'You can wait 1 hour to get a new hint. Rewarded ads will be added here soon!';
+  String get noHintsMsg      => isTr ? 'Yeni bir ipucu için 1 saat bekleyebilir veya reklam izleyerek hemen +1 ipucu kazanabilirsin.' : 'Wait 1 hour for a new hint or watch an ad to earn +1 hint right now.';
+  String get watchAdForHint  => isTr ? 'Reklam İzle (+1 İpucu)'   : 'Watch Ad (+1 Hint)';
+  String get watchAdForLife  => isTr ? 'Reklam İzle (+1 Can)'     : 'Watch Ad (+1 Life)';
+  String get adNotReady      => isTr ? 'Reklam yükleniyor, lütfen biraz sonra tekrar dene.' : 'Ad is loading, please try again shortly.';
 
   // ── Ayarlar ───────────────────────────────────────────────────
   String get settings        => isTr ? 'Ayarlar'                   : 'Settings';
@@ -72,7 +75,7 @@ class AppStrings {
   String get played          => isTr ? 'Oynandı'                   : 'Played';
   String get completed       => isTr ? 'Tamamlandı'                : 'Completed';
   String get about           => isTr ? 'Hakkında'                  : 'About';
-  String get version         => 'Sudoku v1.0';
+  String get version         => 'Sudoku v1.0.1';
   String get madeWith        => isTr ? 'Orbay Studio tarafından Flutter ile yapıldı ❤️' : 'Made with Flutter by Orbay Studio ❤️';
 
   // ── İstatistikler ──────────────────────────────────────────────
