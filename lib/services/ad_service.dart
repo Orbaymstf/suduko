@@ -6,8 +6,8 @@ class AdService {
   AdService._();
   static final AdService instance = AdService._();
 
-  static const String _iosGameId = '6234824';
-  static const String _androidGameId = '6234825';
+  static const String _iosGameId = '6248900';
+  static const String _androidGameId = '6248901';
 
   bool _isInitialized = false;
   bool _isInterstitialLoaded = false;
